@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3E5730" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12180F" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Полка">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light dark">
+<title>Полка — ужин из того, что есть</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="topbar-text">
+      <div class="date" id="todayLabel">—</div>
+      <h1 id="pageTitle">Полка</h1>
+      <p id="pageSub">ужин из того, что уже есть</p>
+    </div>
+    <button class="avatar" id="btnSettings" title="Настройки" aria-label="Настройки">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3c5 3.6 5.6 9.8.6 14.6C8 13.4 7.6 7.6 12 3z" fill="#A9C77F"/><path d="M12 6v11" stroke="#3E5730" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+
+  <main id="main">
+
+    <!-- ================= ПОЛКА ================= -->
+    <section class="screen" id="screen-shelf">
+      <div class="card pick">
+        <div class="card-head">
+          <h2>Что у тебя есть?</h2>
+          <span class="hint" id="shelfCount">0 продуктов</span>
+        </div>
+        <div class="chips" id="chips"></div>
+        <button class="btn-primary" id="btnPick">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Собрать ужин
+        </button>
+      </div>
+
+      <div class="section" id="secSoon">
+        <div class="section-head"><b>Скоро испортится</b><em>потрать первым</em></div>
+        <div class="row3" id="soonRow"></div>
+      </div>
+
+      <button class="plan-teaser" id="btnPlan">
+        <span class="pt-ico">📅</span>
+        <span class="pt-text"><b>План на неделю</b><em id="planTeaserSub">собрать 5 ужинов</em></span>
+        <span class="pt-go">›</span>
+      </button>
+
+      <div class="section">
+        <div class="section-head"><b>На полке</b><em id="shelfSub"></em></div>
+        <div class="list" id="shelfList"></div>
+        <button class="btn-ghost" id="btnAddProduct">+ добавить продукт</button>
+      </div>
+
+      <div class="section" id="secArchive" hidden>
+        <div class="section-head"><b>Архив</b><em>тихо, без укоров</em></div>
+        <div class="list muted" id="archiveList"></div>
+        <button class="btn-link" id="btnClearArchive">очистить архив</button>
+      </div>
+    </section>
+
+    <!-- ================= РЕЦЕПТЫ ================= -->
+    <section class="screen" id="screen-recipes" hidden>
+      <div class="card">
+        <div class="search-wrap">
+          <input id="recipeSearch" type="search" placeholder="Найти блюдо…" autocomplete="off">
+        </div>
+        <div class="chips scroll" id="recipeFilters"></div>
+      </div>
+      <div class="section">
+        <div class="section-head"><b id="recipeHead">Что можно приготовить</b><em id="recipeSub"></em></div>
+        <div id="recipeList" class="recipe-list"></div>
+      </div>
+    </section>
+
+    <!-- ================= ПЛАН НЕДЕЛИ ================= -->
+    <section class="screen" id="screen-plan" hidden>
+      <button class="btn-back" id="btnPlanBack">← назад</button>
+      <div class="card">
+        <div class="card-head"><h2>Пять ужинов</h2><span class="hint" id="planHint"></span></div>
+        <p class="fineprint" style="margin-bottom:10px">Сначала блюда из того, что есть, потом те, где не хватает одного продукта.</p>
+        <div class="btn-row">
+          <button class="btn-outline" id="btnPlanBuild">Собрать заново</button>
+          <button class="btn-outline" id="btnPlanToShop">Нехватку — в покупки</button>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-head"><b>Что готовим</b><em>пн — пт</em></div>
+        <div class="plan-list" id="planList"></div>
+      </div>
+    </section>
+
+    <!-- ================= СПИСОК ПОКУПОК (экран) ================= -->
+    <section class="screen" id="screen-shopping" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Список покупок</h2><span class="hint" id="shopCount"></span></div>
+        <div class="quick-add">
+          <input id="shopInput" type="text" placeholder="молоко" autocomplete="off">
+          <button id="btnShopVoice" hidden aria-label="Добавить голосом" title="Сказать: молоко, хлеб и яйца">
+            <svg viewBox="0 0 24 24" width="18" height="18"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <button id="btnShopAdd" aria-label="Добавить">+</button>
+        </div>
+        <div id="shopList" class="shop-list"></div>
+        <button class="btn-ghost" id="btnShopClear" hidden>убрать купленное</button>
+      </div>
+      <p class="fineprint">Купил — отметь галочкой, продукт сам уйдёт на полку со сроком по умолчанию. Срок потом можно поправить на полке.</p>
+    </section>
+
+    <!-- ================= Я ================= -->
+    <section class="screen" id="screen-me" hidden>
+      <div class="stats" id="stats"></div>
+
+      <div class="card">
+        <div class="card-head"><h2>Настройки</h2></div>
+        <label class="switch-row">
+          <span>Тёмная тема</span>
+          <input type="checkbox" id="darkToggle">
+        </label>
+        <label class="switch-row">
+          <span>Показывать архив</span>
+          <input type="checkbox" id="archiveToggle" checked>
+        </label>
+        <label class="switch-row">
+          <span>Показывать только готовые блюда</span>
+          <input type="checkbox" id="onlyReadyToggle">
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Мои данные</h2></div>
+        <p class="fineprint">Всё хранится только на этом устройстве. Никакой регистрации, никакой рекламы.</p>
+        <div class="btn-row">
+          <button class="btn-outline" id="btnExport">Скачать копию</button>
+          <button class="btn-outline" id="btnImport">Загрузить копию</button>
+        </div>
+        <button class="btn-link danger" id="btnReset">стереть все данные</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+
+      <div class="card" id="installCard">
+        <div class="card-head"><h2>Поставить на телефон</h2></div>
+        <p class="fineprint">Android: открой адрес в Chrome → меню «⋮» → «Установить приложение».<br>iPhone: Safari → «Поделиться» → «На экран «Домой»».</p>
+        <button class="btn-outline" id="btnInstall" hidden style="margin-top:10px;width:100%">Установить приложение</button>
+        <p class="fineprint" id="installNote" hidden style="margin-top:8px">Сейчас приложение открыто по локальному адресу: так оно работает, пока включён компьютер. Значок на телефоне и работа без интернета появятся, когда приложение будет открываться по адресу <b>https://…</b> — как это сделать, написано в README рядом с приложением.</p>
+        <p class="fineprint" style="margin-top:8px">Значок появится как у обычного приложения, откроется без адресной строки и будет работать без интернета: продукты, сроки и рецепты лежат внутри.</p>
+      </div>
+
+      <p class="fineprint center">Полка 1.2 · работает без интернета</p>
+    </section>
+
+    <!-- ================= ПОДБОР ================= -->
+    <section class="screen" id="screen-pick" hidden>
+      <button class="btn-back" id="btnPickBack">← назад</button>
+      <div class="card">
+        <div class="card-head"><h2>Что собрать?</h2></div>
+        <div class="chips scroll" id="pickFilters"></div>
+      </div>
+      <div class="section">
+        <div class="section-head"><b id="pickHead">Блюда из твоих продуктов</b><em id="pickSub"></em></div>
+        <div id="pickList" class="recipe-list"></div>
+      </div>
+    </section>
+
+    <!-- ================= РЕЦЕПТ ================= -->
+    <section class="screen" id="screen-recipe" hidden>
+      <button class="btn-back" id="btnRecipeBack">← назад</button>
+      <div class="card recipe-hero">
+        <div class="recipe-emoji" id="rEmoji">🍳</div>
+        <h2 id="rTitle">Блюдо</h2>
+        <div class="meta" id="rMeta"></div>
+        <div class="btn-row">
+          <button class="btn-primary" id="btnCook">Готовить по шагам</button>
+          <button class="btn-outline" id="btnFav">♡</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Продукты</h2><span class="hint" id="rHave"></span></div>
+        <div class="ing-list" id="rIngredients"></div>
+        <button class="btn-ghost" id="btnBuyMissing">докупить нехватку</button>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Шаги</h2></div>
+        <ol class="steps" id="rSteps"></ol>
+      </div>
+    </section>
+
+    <!-- ================= ГОТОВКА ================= -->
+    <section class="screen cooking" id="screen-cook" hidden>
+      <button class="btn-back" id="btnCookBack">← выйти</button>
+      <div class="cook-progress"><div id="cookBar"></div></div>
+      <div class="cook-body">
+        <div class="cook-num" id="cookNum">1</div>
+        <p class="cook-text" id="cookText">—</p>
+        <div class="cook-timer" id="cookTimer" hidden>
+          <span id="timerDisplay">00:00</span>
+          <button class="btn-outline" id="btnTimerStart">Старт</button>
+        </div>
+      </div>
+      <div class="cook-nav">
+        <button class="btn-outline" id="btnCookPrev">Назад</button>
+        <button class="btn-primary" id="btnCookNext">Дальше</button>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="nav" id="nav">
+    <button class="tab on" data-tab="shelf">
+      <svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 8h16M4 13h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18.5" cy="17.5" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      Полка</button>
+    <button class="tab" data-tab="recipes">
+      <svg viewBox="0 0 24 24" width="21" height="21"><path d="M5 4h14v16l-7-4-7 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      Рецепты</button>
+    <button class="tab" data-tab="shopping">
+      <svg viewBox="0 0 24 24" width="21" height="21"><path d="M6 3h12l1.5 18H4.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Покупки</button>
+    <button class="tab" data-tab="me">
+      <svg viewBox="0 0 24 24" width="21" height="21"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Я</button>
+  </nav>
+
+  <!-- ================= ДОБАВИТЬ ПРОДУКТ ================= -->
+  <div class="sheet" id="sheetAdd" hidden>
+    <div class="sheet-bg"></div>
+    <div class="sheet-body">
+      <div class="sheet-grab"></div>
+      <div class="card-head"><h2>Добавить продукт</h2><button class="btn-link" id="sheetClose">закрыть</button></div>
+      <input id="addSearch" type="search" placeholder="что купил? молоко, кабачок…" autocomplete="off">
+      <div class="suggest" id="addSuggest"></div>
+      <div class="add-form" id="addForm" hidden>
+        <div class="field">
+          <label>Продукт</label>
+          <input id="addName" type="text">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Сколько</label>
+            <div class="stepper"><button data-step="-1">−</button><input id="addQty" type="text" value="1"><button data-step="1">+</button></div>
+          </div>
+          <div class="field">
+            <label>Годен до</label>
+            <input id="addDate" type="date">
+          </div>
+        </div>
+        <div class="chips" id="shelfPresets"></div>
+        <button class="btn-primary" id="btnSaveProduct">Положить на полку</button>
+      </div>
+      <div class="recent" id="addRecent"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script src="products.js"></script>
+<script src="recipes.js"></script>
+<script src="recipes2.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
