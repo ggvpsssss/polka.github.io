@@ -13,6 +13,8 @@ const DEFAULT_STATE = {
   settings: { dark: false, showArchive: true, onlyReady: false },
   customLife: {},
   plan: {},
+  sweets: 0,
+  pet: { name: 'Ёжик', fed: 0, lastFed: '' },
   seeded: false
 };
 
@@ -56,6 +58,11 @@ function sanitize(s) {
   s.favorites = s.favorites.filter(k => typeof k === 'string');
   s.cooked = s.cooked.filter(c => c && c.k);
   s.thrown = s.thrown.filter(d => validISO(d));
+  s.sweets = Math.max(0, Math.floor(Number(s.sweets) || 0));
+  if (!s.pet || typeof s.pet !== 'object') s.pet = {};
+  if (!s.pet.name || typeof s.pet.name !== 'string') s.pet.name = 'Ёжик';
+  s.pet.fed = Math.max(0, Math.floor(Number(s.pet.fed) || 0));
+  if (!validISO(s.pet.lastFed)) s.pet.lastFed = '';
   return s;
 }
 
@@ -301,27 +308,75 @@ function renderShelf() {
   });
 }
 
+/* ================= ПИТОМЕЦ ================= */
+// сладость капает за каждое приготовленное блюдо, сладостями кормим ёжика
+const PET_STEP = 5;
+const PET_RANKS = ['малыш', 'друг', 'сладкоежка', 'хранитель полки', 'мудрый ёж'];
+
+function petLevel() {
+  const fed = (state.pet && state.pet.fed) || 0;
+  return Math.min(PET_RANKS.length, 1 + Math.floor(fed / PET_STEP));
+}
+
+function petSpeech() {
+  const fedToday = state.pet.lastFed === todayISO();
+  if (state.sweets > 0) return fedToday ? 'Спасибо! Ещё одну?' : 'У тебя есть сладость — угостишь?';
+  return fedToday ? 'Спасибо! Приготовишь блюдо — будет ещё сладость.' : 'Сладость дают за каждое приготовленное блюдо.';
+}
+
+function renderPet() {
+  const card = $('#petCard');
+  if (!card) return;
+  const fed = state.pet.fed || 0;
+  $('#petName').textContent = state.pet.name;
+  $('#petSweets').textContent = state.sweets;
+  $('#petMeta').textContent = PET_RANKS[petLevel() - 1] + ' · накормлен ' + fed + ' ' + plural(fed, 'раз', 'раза', 'раз');
+  $('#petSay').textContent = petSpeech();
+  const btn = $('#btnFeed');
+  btn.disabled = state.sweets <= 0;
+  btn.textContent = state.sweets > 0 ? 'Покормить сладостью' : 'Нет сладостей';
+}
+
+function feedPet() {
+  if (state.sweets <= 0) { toast('Сладостей нет — приготовь блюдо'); return; }
+  const before = petLevel();
+  state.sweets -= 1;
+  state.pet.fed += 1;
+  state.pet.lastFed = todayISO();
+  save();
+  renderPet();
+  const card = $('#petCard');
+  card.classList.remove('fed');
+  void card.offsetWidth;
+  card.classList.add('fed');
+  setTimeout(() => card.classList.remove('fed'), 1000);
+  const after = petLevel();
+  toast(after > before ? 'Ёжик вырос — теперь он ' + PET_RANKS[after - 1] : 'Сладость съедена — спасибо!');
+}
+
 /* ================= ЛИСТ ДОБАВЛЕНИЯ / ПРАВКИ ================= */
 let editingId = null;
 let pendingKey = null;
+let addCat = '';
 
 function openAddSheet() {
-  editingId = null; pendingKey = null;
+  editingId = null; pendingKey = null; addCat = '';
   $('#addSearch').value = '';
   $('#addName').value = '';
   $('#addName').readOnly = false;
   $('#addQty').value = '1';
   $('#addDate').value = addDays(todayISO(), 7);
   $('#addForm').hidden = true;
-  $('#addSuggest').innerHTML = '';
+  $('#addBrowse').hidden = false;
   $('#addSearch').hidden = false;
+  $('#btnAnotherProduct').hidden = true;
   const old = $('#btnThrow');
   if (old) old.remove();
   $('#btnSaveProduct').textContent = 'Положить на полку';
   $('#sheetAdd').hidden = false;
   document.body.classList.add('sheet-open');
   renderRecent();
-  renderSuggestions('');
+  renderBrowse('');
   setTimeout(() => $('#addSearch').focus(), 120);
 }
 
@@ -330,7 +385,8 @@ function openEdit(id) {
   if (!item) return;
   editingId = id; pendingKey = item.k;
   $('#addSearch').hidden = true;
-  $('#addSuggest').innerHTML = '';
+  $('#addBrowse').hidden = true;
+  $('#btnAnotherProduct').hidden = true;
   $('#addForm').hidden = false;
   $('#addName').value = displayName(item);
   $('#addName').readOnly = !!item.k;
@@ -355,26 +411,124 @@ function openEdit(id) {
 
 function closeSheet() { $('#sheetAdd').hidden = true; document.body.classList.remove('sheet-open'); }
 
-function renderSuggestions(q) {
-  const box = $('#addSuggest');
-  box.innerHTML = '';
-  const query = q.trim().toLowerCase();
-  let list = PRODUCTS.filter(p => !query || p.n.toLowerCase().includes(query));
-  if (!query) list = PRODUCTS.slice(0, 8);
-  list.slice(0, 12).forEach(p => {
-    const b = document.createElement('button');
-    b.innerHTML = '<span class="em">' + p.e + '</span><span>' + esc(p.n) + '</span>';
-    b.style.color = 'var(--ink)';
-    b.onclick = () => chooseProduct(p);
-    box.appendChild(b);
+// листание карточек мышью: на телефоне работает обычный свайп, на компьютере — потянуть мышкой
+function makeSwipeable(el) {
+  if (!el || el.__swipe) return;
+  el.__swipe = true;
+  let down = false, moved = false, startX = 0, startLeft = 0, pid = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
+    down = true; moved = false; startX = e.clientX; startLeft = el.scrollLeft; pid = e.pointerId;
   });
-  if (query && !list.length) {
-    const b = document.createElement('button');
-    b.innerHTML = '<span class="em">✏️</span><span>Добавить «' + esc(q) + '» как есть</span>';
-    b.style.color = 'var(--ink)';
-    b.onclick = () => chooseProduct({ k: null, n: q, e: '🍽', l: 7 });
-    box.appendChild(b);
+  el.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) > 6) {
+      moved = true; el.classList.add('dragging');
+      try { el.setPointerCapture(pid); } catch (_) {}
+    }
+    if (moved) el.scrollLeft = startLeft - dx;
+  });
+  const up = () => {
+    if (!down) return;
+    down = false;
+    if (moved) { el.classList.remove('dragging'); el.__blockClick = Date.now(); }
+    moved = false;
+  };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  // после протяжки клик по карточке не должен открывать продукт
+  el.addEventListener('click', e => {
+    if (el.__blockClick && Date.now() - el.__blockClick < 350) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+
+// карточка продукта в скроллере
+function productTile(p) {
+  const onShelf = shelfItemByKey(p.k);
+  const b = document.createElement('button');
+  b.className = 'pcard press' + (onShelf ? ' on' : '');
+  b.innerHTML = '<span class="pe">' + p.e + '</span><b>' + esc(p.n) + '</b>' +
+    '<span class="pd">' + (onShelf ? 'на полке' : p.l + ' дн') + '</span>';
+  b.onclick = () => chooseProduct(p);
+  return b;
+}
+
+function addProductRow(box, cat, items) {
+  const row = document.createElement('div');
+  row.className = 'prow';
+  if (cat) {
+    const h = document.createElement('h4');
+    h.textContent = cat;
+    row.appendChild(h);
   }
+  const sc = document.createElement('div');
+  sc.className = 'scroller';
+  items.forEach(p => sc.appendChild(productTile(p)));
+  makeSwipeable(sc);
+  row.appendChild(sc);
+  box.appendChild(row);
+}
+
+// полка продуктов: отделы чипсами, внутри — листаемые ряды карточек
+function renderBrowse(q) {
+  const rows = $('#addRows'), cats = $('#addCats');
+  const query = String(q || '').trim().toLowerCase();
+  rows.innerHTML = '';
+  cats.innerHTML = '';
+  cats.hidden = !!query;
+
+  if (!query) {
+    CATEGORIES.filter(c => PRODUCTS.some(p => p.c === c)).forEach(c => {
+      const chip = document.createElement('div');
+      chip.className = 'chip press' + (addCat === c ? ' on' : '');
+      chip.textContent = c;
+      chip.onclick = () => { addCat = addCat === c ? '' : c; renderBrowse(''); };
+      cats.appendChild(chip);
+    });
+    const list = addCat ? PRODUCTS.filter(p => p.c === addCat) : PRODUCTS;
+    if (addCat) {
+      addProductRow(rows, addCat, list);
+    } else {
+      CATEGORIES.forEach(c => {
+        const items = list.filter(p => p.c === c);
+        if (items.length) addProductRow(rows, c, items);
+      });
+    }
+    return;
+  }
+
+  const found = PRODUCTS.filter(p => p.n.toLowerCase().includes(query));
+  if (found.length) addProductRow(rows, 'Нашлось', found);
+  const exact = PRODUCTS.some(p => p.n.toLowerCase() === query);
+  if (!exact) {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const sc = document.createElement('div');
+    sc.className = 'scroller';
+    const b = document.createElement('button');
+    b.className = 'pcard add press';
+    b.innerHTML = '<span class="pe">✏️</span><b>Добавить «' + esc(q.trim()) + '»</b><span class="pd">как есть</span>';
+    b.onclick = () => chooseProduct({ k: null, n: q.trim(), e: '🍽', l: 7 });
+    sc.appendChild(b);
+    makeSwipeable(sc);
+    row.appendChild(sc);
+    rows.appendChild(row);
+  }
+}
+
+// назад от формы к листанию продуктов
+function backToBrowse() {
+  pendingKey = null;
+  $('#addForm').hidden = true;
+  $('#addName').value = '';
+  $('#addName').readOnly = false;
+  $('#addSearch').hidden = false;
+  $('#addSearch').value = '';
+  $('#addBrowse').hidden = false;
+  $('#btnAnotherProduct').hidden = true;
+  renderBrowse('');
+  setTimeout(() => $('#addSearch').focus(), 80);
 }
 
 function chooseProduct(p) {
@@ -383,8 +537,9 @@ function chooseProduct(p) {
   $('#addName').readOnly = !!p.k;
   $('#addQty').value = '1';
   $('#addSearch').hidden = true;
+  $('#addBrowse').hidden = true;
+  $('#btnAnotherProduct').hidden = !!editingId;
   $('#addForm').hidden = false;
-  $('#addSuggest').innerHTML = '';
   if (p.k) {
     $('#addDate').value = addDays(todayISO(), lifeOf(p.k));
     renderPresets();
@@ -521,10 +676,33 @@ function renderRecipes() {
     rs = rs.filter(r => r.t.toLowerCase().includes(q) || r.ing.some(i => (PRODUCT_MAP[i[0]] ? PRODUCT_MAP[i[0]].n : '').toLowerCase().includes(q)));
   }
   rs = rs.slice().sort((a, b) => recipeScore(a) - recipeScore(b));
+  renderDishScroller(rs);
   $('#recipeHead').textContent = favOnly ? 'Избранное' : 'Что можно приготовить';
   $('#recipeSub').textContent = rs.length + ' ' + plural(rs.length, 'блюдо', 'блюда', 'блюд');
   if (!rs.length) { list.innerHTML = '<div class="empty">Ничего не нашлось. Сбрось фильтры или добавь продуктов на полку.</div>'; return; }
   rs.forEach(r => list.appendChild(recipeCard(r)));
+}
+
+// горизонтальная лента блюд: листать карточки свайпом или мышью
+function renderDishScroller(rs) {
+  const box = $('#dishScroller');
+  if (!box) return;
+  box.innerHTML = '';
+  $('#dishScrollSec').hidden = !rs.length;
+  rs.forEach(r => {
+    const m = recipeMatch(r);
+    const el = document.createElement('button');
+    el.className = 'dcard';
+    el.innerHTML = '<span class="de">' + r.e + '</span>' +
+      '<b>' + esc(r.t) + '</b>' +
+      '<span class="dmeta">⏱ ' + r.min + ' мин · ' + r.s + ' ' + plural(r.s, 'порция', 'порции', 'порций') + '</span>' +
+      (m.need === 0
+        ? '<span class="dstat ok">всё есть</span>'
+        : '<span class="dstat">' + (m.need === 1 ? 'нужен 1 продукт' : 'нужно ' + m.need + ' ' + plural(m.need, 'продукт', 'продукта', 'продуктов')) + '</span>');
+    el.onclick = () => openRecipe(r.k);
+    box.appendChild(el);
+  });
+  makeSwipeable(box);
 }
 
 function renderRecipeChips() {
@@ -705,6 +883,8 @@ function finishCooking() {
   if (!r) return;
   state.cooked.push({ k: r.k, date: todayISO() });
   if (state.cooked.length > 300) state.cooked = state.cooked.slice(-300);
+  // за каждое приготовленное блюдо — сладость питомцу
+  state.sweets = (state.sweets || 0) + 1;
   // списываем по одной единице каждого продукта: 5 яиц минус одно — остаётся 4
   const used = [];
   const seen = {};
@@ -727,7 +907,7 @@ function finishCooking() {
   stopTimer();
   renderAll();
   openRecipe(r.k, { replace: true });
-  toast('«' + r.t + '» готово' + (used.length ? ' — списано: ' + used.join(', ') : ''));
+  toast('«' + r.t + '» готово · +1 сладость' + (used.length ? ' — списано: ' + used.join(', ') : ''));
 }
 
 /* ================= ПОКУПКИ ================= */
@@ -986,6 +1166,7 @@ function goBack(fallback) {
 
 function renderAll() {
   renderShelf();
+  renderPet();
   renderRecipes();
   renderShopping();
   renderStats();
@@ -1065,7 +1246,8 @@ function init() {
   $('#btnAddProduct').onclick = openAddSheet;
   $('#sheetClose').onclick = closeSheet;
   $('.sheet-bg').onclick = closeSheet;
-  $('#addSearch').oninput = e => renderSuggestions(e.target.value);
+  $('#addSearch').oninput = e => renderBrowse(e.target.value);
+  $('#btnAnotherProduct').onclick = backToBrowse;
   $('#btnSaveProduct').onclick = saveProduct;
   $('#btnClearArchive').onclick = () => { state.shelf = state.shelf.filter(i => daysLeft(i.expires) >= 0); save(); renderAll(); toast('Архив очищен'); };
   $$('.stepper button').forEach(b => b.onclick = () => {
@@ -1076,6 +1258,16 @@ function init() {
   });
 
   $('#recipeSearch').oninput = e => { recipeQuery = e.target.value; renderRecipes(); };
+  const dishNav = $('#dishNav');
+  if (dishNav) dishNav.onclick = e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const sc = $('#dishScroller');
+    const card = sc.querySelector('.dcard');
+    const step = ((card ? card.offsetWidth : 148) + 10) * Number(btn.dataset.dir);
+    const target = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, sc.scrollLeft + step));
+    sc.scrollLeft = target;
+  };
   $('#btnRecipeBack').onclick = () => goBack('recipes');
   $('#btnCook').onclick = startCooking;
   $('#btnFav').onclick = () => {
@@ -1098,6 +1290,7 @@ function init() {
   $('#btnCookNext').onclick = cookNext;
   $('#btnCookPrev').onclick = () => { if (cookIndex > 0) { cookIndex--; renderCook(); } };
   $('#btnTimerStart').onclick = toggleTimer;
+  $('#btnFeed').onclick = feedPet;
 
   $('#btnShopAdd').onclick = () => {
     const v = $('#shopInput').value.trim();

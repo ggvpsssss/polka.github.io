@@ -58,6 +58,20 @@
         <span class="pt-go">›</span>
       </button>
 
+      <div class="pet-card" id="petCard">
+        <div class="pet-emoji" id="petEmoji">🦔</div>
+        <div class="pet-body">
+          <div class="pet-head">
+            <b id="petName">Ёжик</b>
+            <span class="pet-sweets" title="Сладости">🍬 <b id="petSweets">0</b></span>
+          </div>
+          <em id="petMeta">малыш · накормлен 0 раз</em>
+          <p class="pet-say" id="petSay">Сладость дают за каждое приготовленное блюдо.</p>
+          <button class="pet-feed" id="btnFeed">Покормить сладостью</button>
+        </div>
+        <span class="pet-heart" id="petHeart">🍬</span>
+      </div>
+
       <div class="section">
         <div class="section-head"><b>На полке</b><em id="shelfSub"></em></div>
         <div class="list" id="shelfList"></div>
@@ -78,6 +92,13 @@
           <input id="recipeSearch" type="search" placeholder="Найти блюдо…" autocomplete="off">
         </div>
         <div class="chips scroll" id="recipeFilters"></div>
+      </div>
+      <div class="section" id="dishScrollSec">
+        <div class="section-head">
+          <b>Листай блюда</b>
+          <span class="snav" id="dishNav"><button data-dir="-1" aria-label="Листать назад">‹</button><button data-dir="1" aria-label="Листать дальше">›</button></span>
+        </div>
+        <div class="scroller dish-scroller" id="dishScroller"></div>
       </div>
       <div class="section">
         <div class="section-head"><b id="recipeHead">Что можно приготовить</b><em id="recipeSub"></em></div>
@@ -239,10 +260,17 @@
       <div class="sheet-grab"></div>
       <div class="card-head"><h2>Добавить продукт</h2><button class="btn-link" id="sheetClose">закрыть</button></div>
       <input id="addSearch" type="search" placeholder="что купил? молоко, кабачок…" autocomplete="off">
-      <div class="suggest" id="addSuggest"></div>
+      <div class="recent" id="addRecent"></div>
+      <div class="prod-browse" id="addBrowse">
+        <div class="chips cat-row" id="addCats"></div>
+        <div class="prod-rows" id="addRows"></div>
+      </div>
       <div class="add-form" id="addForm" hidden>
         <div class="field">
-          <label>Продукт</label>
+          <div class="field-top">
+            <label>Продукт</label>
+            <button class="btn-link" id="btnAnotherProduct" hidden>листать продукты</button>
+          </div>
           <input id="addName" type="text">
         </div>
         <div class="field-row">
